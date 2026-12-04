@@ -2,7 +2,7 @@ import { Artifact, isArtifact, isUnit } from '@gamepark/paper-tales/material/Art
 import { artifactCharacteristics } from '@gamepark/paper-tales/material/ArtifactCharacteristics'
 import { Building } from '@gamepark/paper-tales/material/Building'
 import { buildingCardCharacteristics } from '@gamepark/paper-tales/material/BuildingCharacteristics'
-import { Effect, EffectType } from '@gamepark/paper-tales/material/effects/Effect'
+import { CountKind, Effect, EffectType } from '@gamepark/paper-tales/material/effects/Effect'
 import { isWarType } from '@gamepark/paper-tales/material/effects/3_WarEffects'
 import { LocationType } from '@gamepark/paper-tales/material/LocationType'
 import { MaterialType } from '@gamepark/paper-tales/material/MaterialType'
@@ -13,7 +13,13 @@ import { Memory } from '@gamepark/paper-tales/rules/Memory'
 import { RuleId } from '@gamepark/paper-tales/rules/RuleId'
 import { MaterialContext } from '@gamepark/react-game'
 
-/** What the war effects of a kingdom count: the resources produced, and the gold earned at the income (the Ogre) */
+const producedResources = [Resources.Wood, Resources.Food, Resources.Diamond]
+
+/**
+ * What the war effects of a kingdom count: the resources produced, the gold earned at the income (the Ogre), and the
+ * Legendary Artifacts in play (the War Musician, the Royal Palace). The level 2 buildings that score at the War phase
+ * count them too.
+ */
 const warNeeds = (context: MaterialContext, player?: number) => {
   const effects: Effect[] = []
   for (const unit of context.rules.material(MaterialType.Unit).location(LocationType.PlayerUnitBoard).player(player).getItems()) {
@@ -25,6 +31,7 @@ const warNeeds = (context: MaterialContext, player?: number) => {
   }
   const resources = new Set<Resources>()
   let income = false
+  let artifacts = false
   for (const effect of effects.filter(isWarType)) {
     const counted = [
       ...('perResource' in effect && effect.perResource !== undefined ? [effect.perResource] : []),
@@ -32,20 +39,27 @@ const warNeeds = (context: MaterialContext, player?: number) => {
     ]
     counted.forEach((resource) => resources.add(resource))
     if (effect.type === EffectType.AddWarPower && effect.perGoldOnIncomePhase) income = true
+    const per = 'per' in effect ? effect.per : undefined
+    if (per?.kind === CountKind.Artifacts) artifacts = true
+    if (per?.kind === CountKind.IncomeGold) income = true
+    if (per?.kind === CountKind.Resources) (per.resources ?? producedResources).forEach((resource) => resources.add(resource))
+    if (per?.kind === CountKind.ResourceTypes) producedResources.forEach((resource) => resources.add(resource))
   }
-  return { resources, income }
+  return { resources, income, artifacts }
 }
 
 /**
  * An Artifact shown in the neighbours view: one that acts on the wars itself (the Shield of Power, the Sword of Glory,
  * the War Chest), or that gives what a war effect of its kingdom counts: a resource (the Barracks, the units stronger
- * with a resource), or gold at the income (the Bottomless Purse for the Ogre)
+ * with a resource), or gold at the income (the Bottomless Purse for the Ogre); and every Artifact of a kingdom that counts
+ * them at the wars (the War Musician is stronger with each one)
  */
 export const isWarArtifact = (context: MaterialContext, card: number | undefined, player?: number) => {
   if (!isArtifact(card)) return false
   const pattern = artifactCharacteristics[card as Artifact]
   if ((pattern.effect ?? []).some(isWarType)) return true
   const needs = warNeeds(context, player)
+  if (needs.artifacts) return true
   if ((pattern.resources ?? []).some((production) => production.type.some((resource) => needs.resources.has(resource)))) return true
   return needs.income && (pattern.effect ?? []).some((effect) => effect.type === EffectType.Income)
 }
