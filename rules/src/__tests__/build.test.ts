@@ -83,6 +83,20 @@ describe('Rulebook p.7: paying a construction', () => {
     const { rules } = setup([], 2)
     expect(new BuildHelper(rules.game, PlayerColor.Blue).getGoldToPay(Building.Temple, BuildAction.BuildLevel2)).toBeUndefined()
   })
+
+  it('a wood replaces one food or crystal only, however many Dryads say so', () => {
+    // 2 Dryads: 2 woods and 2 times the same effect. Tavern level 1 costs a food: the wood replaces it. Directly at level 2
+    // it costs food + wood + food: one wood pays the wood, the other one a food, the second food is missing
+    const { game, rules } = setup([], 10)
+    game.items[MaterialType.Unit]!.push(
+      ...[0, 1].map((x) => ({ id: Unit.Dryad, location: { type: LocationType.PlayerUnitBoard, player: PlayerColor.Blue, x, y: 0 } }))
+    )
+    const helper = new BuildHelper(rules.game, PlayerColor.Blue)
+    expect(helper.resources.filter((r) => r === Resources.Wood)).toHaveLength(2)
+    expect(helper.resources).not.toContain(Resources.Food)
+    expect(helper.getPayment(Building.Tavern, BuildAction.BuildLevel1)?.substituted).toEqual([{ resource: Resources.Food, by: Resources.Wood }])
+    expect(helper.getGoldToPay(Building.Tavern, BuildAction.BuildLevel2)).toBeUndefined()
+  })
 })
 
 describe('Rulebook p.7: the constructions are chosen at the same time', () => {

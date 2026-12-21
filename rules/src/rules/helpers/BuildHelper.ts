@@ -204,16 +204,20 @@ export class BuildHelper extends MaterialRulesPart {
   /**
    * The missing resources that the resources produced beyond the cost can pay instead (the Dryad: wood instead of food or
    * crystal, as many times as wished). What remains missing is returned, with what was replaced.
+   * Each resource produced pays once only: the spare is shared by all the effects (2 Dryads give 2 effects, not 2 times the wood).
    */
   private coverWithOtherResources(cost: Resources[], missing: Resources[]): { remaining: Resources[]; substituted: Substitution[] } {
     const substitutions = this.buildEffects.filter(isReplaceResourceByResource)
+    const spare = new Map<Resources, number>()
+    for (const { by } of substitutions) {
+      spare.set(by, this.myResources.filter((r) => r === by).length - cost.filter((r) => r === by).length)
+    }
     let remaining = missing
     const substituted: Substitution[] = []
     for (const { by, resource } of substitutions) {
-      let spare = this.myResources.filter((r) => r === by).length - cost.filter((r) => r === by).length
       remaining = remaining.filter((r) => {
-        if (spare <= 0 || !resource.includes(r)) return true
-        spare--
+        if (spare.get(by)! <= 0 || !resource.includes(r)) return true
+        spare.set(by, spare.get(by)! - 1)
         substituted.push({ resource: r, by })
         return false
       })
