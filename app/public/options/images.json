@@ -1,0 +1,17 @@
+{
+  "option.beyondTheGatesUnits": {
+    "src": "/options/beyond-the-gates.webp",
+    "width": 650,
+    "height": 288
+  },
+  "option.beyondTheGatesBuildings": {
+    "src": "/options/beyond-the-gates.webp",
+    "width": 650,
+    "height": 288
+  },
+  "option.whatForgesLegends": {
+    "src": "/options/what-forges-legends.webp",
+    "width": 650,
+    "height": 288
+  }
+}
